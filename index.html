@@ -1,0 +1,1224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Space Shapes! 🚀</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;900&family=Baloo+2:wght@800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --space-bg: #06081a;
+    --space-panel: rgba(13, 16, 53, 0.95);
+    --space-mid: #0d1035;
+    --star-gold: #FFD700;
+    --nebula-pink: #ff6eb4;
+    --nebula-blue: #4fc3f7;
+    --nebula-green: #69f0ae;
+    --nebula-orange: #ffa726;
+    --nebula-purple: #ce93d8;
+    --correct: #69f0ae;
+    --wrong: #ff5252;
+    --text: #e8eaf6;
+    --panel: rgba(13,16,53,0.92);
+    --radius: 24px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background-color: var(--space-bg);
+    font-family: 'Nunito', sans-serif;
+    color: var(--text);
+    min-height: 100vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    user-select: none;
+  }
+
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background: url('background.png') no-repeat center center fixed;
+    background-size: cover;
+    opacity: 0.35; /* Reduced opacity for better shape visibility */
+    z-index: -1;
+  }
+
+  /* STARFIELD */
+  #stars {
+    position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    opacity: 0.5;
+  }
+  .star {
+    position: absolute;
+    background-size: contain;
+    background-repeat: no-repeat;
+    pointer-events: none;
+    animation: twinkle var(--d, 3s) ease-in-out infinite var(--delay, 0s);
+  }
+  .planet-bg {
+    position: absolute;
+    background-size: contain;
+    background-repeat: no-repeat;
+    opacity: 0.6;
+    pointer-events: none;
+  }
+  @keyframes twinkle {
+    0%,100% { opacity: 0.2; transform: scale(1); }
+    50% { opacity: 1; transform: scale(1.4); }
+  }
+
+  /* LAYOUT */
+  #app {
+    position: relative; z-index: 1;
+    display: flex; flex-direction: column;
+    height: 100vh;
+    padding: 2vh;
+    gap: 2vh;
+  }
+
+  /* HEADER */
+  #header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    height: 140px;
+    position: relative;
+  }
+
+  #level-badge {
+    background: rgba(255, 255, 255, 0.15);
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    border-radius: 50px;
+    padding: 6px 18px;
+    font-size: 1rem;
+    font-weight: 900;
+    color: white;
+  }
+
+  #score-strip {
+    display: flex;
+    gap: 5px;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    max-width: 40%;
+  }
+
+  .progress-star {
+    font-size: 1.5rem;
+    color: rgba(255, 255, 255, 0.2);
+    transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  }
+
+  .progress-star.filled {
+    color: var(--star-gold);
+    text-shadow: 0 0 10px var(--star-gold);
+    transform: scale(1.1);
+  }
+
+  /* PROMPT */
+  #prompt-area {
+    background: linear-gradient(135deg, #0d1a5e99, #1a0a4499);
+    border: 2px solid var(--nebula-blue);
+    border-radius: var(--radius);
+    padding: 16px 24px;
+    text-align: center;
+    backdrop-filter: blur(4px);
+    box-shadow: 0 0 30px #4fc3f720;
+  }
+
+  #prompt-label {
+    font-size: clamp(0.75rem, 2vw, 0.95rem);
+    color: var(--nebula-blue);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+    font-weight: 700;
+  }
+
+  #shape-name {
+    font-family: 'Baloo 2', cursive;
+    font-size: clamp(2rem, 7vw, 4rem);
+    font-weight: 800;
+    color: white;
+    text-shadow: 0 0 30px var(--nebula-pink), 0 0 60px var(--nebula-pink)50;
+    animation: namePulse 2s ease-in-out infinite;
+    letter-spacing: 2px;
+  }
+
+  @keyframes namePulse {
+    0%,100% { text-shadow: 0 0 20px var(--nebula-pink), 0 0 40px var(--nebula-pink)50; }
+    50% { text-shadow: 0 0 40px var(--nebula-pink), 0 0 80px var(--nebula-pink)80, 0 0 120px var(--nebula-pink)30; }
+  }
+
+  /* GRID */
+  #grid {
+    flex: 1;
+    display: grid;
+    gap: 2vh;
+    place-items: center;
+    padding: 10px;
+    min-height: 0;
+    align-content: center;
+    width: 100%;
+    max-width: 1000px;
+    margin: 0 auto;
+  }
+
+  .shape-btn {
+    background: rgba(255, 255, 255, 0.25); /* Even more opaque */
+    border: 4px solid rgba(255, 255, 255, 0.35); /* Bolder box outlines */
+    border-radius: 32px; /* Balanced rounded square */
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    max-width: 25vh; /* Prevents overlapping by capping size */
+    max-height: 25vh;
+    min-height: 0;
+    padding: 15px;
+    transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
+    position: relative;
+    overflow: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .shape-btn:active { transform: scale(0.94); }
+
+  .shape-btn svg {
+    width: 90%;
+    height: 90%;
+    filter: drop-shadow(0 0 15px currentColor) drop-shadow(0 0 5px rgba(255,255,255,0.3));
+  }
+
+  .shape-btn .shape-label {
+    display: none;
+  }
+
+  .shape-btn.correct {
+    border-color: var(--star-gold);
+    filter: drop-shadow(0 0 25px var(--star-gold)) drop-shadow(0 0 50px white);
+    animation: correctPop 0.5s cubic-bezier(0.68,-0.55,0.27,1.55);
+  }
+
+  .shape-btn.wrong {
+    border-color: var(--wrong);
+    filter: drop-shadow(0 0 15px var(--wrong));
+    animation: shake 0.4s ease;
+  }
+
+  @keyframes correctPop {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.12); }
+    100% { transform: scale(1); }
+  }
+
+  @keyframes shake {
+    0%,100% { transform: translateX(0); }
+    20% { transform: translateX(-8px); }
+    40% { transform: translateX(8px); }
+    60% { transform: translateX(-6px); }
+    80% { transform: translateX(6px); }
+  }
+
+  /* FEEDBACK OVERLAY */
+  #feedback {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  #feedback.show { opacity: 1; pointer-events: all; }
+
+  #feedback-emoji {
+    max-width: 250px;
+    height: auto;
+  }
+
+  #feedback-text {
+    font-family: 'Baloo 2', cursive;
+    font-size: clamp(1.8rem, 6vw, 3.5rem);
+    font-weight: 800;
+    text-align: center;
+    animation: bounceIn 0.5s cubic-bezier(0.68,-0.55,0.27,1.55) 0.1s both;
+  }
+
+  @keyframes bounceIn {
+    0% { transform: scale(0); opacity: 0; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+
+  #feedback.correct-fb { background: rgba(6,8,26,0.85); }
+  #feedback.correct-fb #feedback-text { color: var(--correct); text-shadow: 0 0 30px var(--correct); }
+  #feedback.wrong-fb { background: rgba(6,8,26,0.7); }
+  #feedback.wrong-fb #feedback-text { color: var(--wrong); text-shadow: 0 0 30px var(--wrong); }
+
+  /* CONFETTI PARTICLES */
+  .particle {
+    position: fixed;
+    pointer-events: none;
+    z-index: 110;
+    border-radius: 50%;
+    animation: particleFly var(--dur) ease-out forwards;
+  }
+
+  @keyframes particleFly {
+    0% { transform: translate(0,0) scale(1); opacity: 1; }
+    100% { transform: translate(var(--tx), var(--ty)) scale(0); opacity: 0; }
+  }
+
+  /* LEVEL SELECT */
+  #level-screen {
+    position: fixed; inset: 0; z-index: 200;
+    background: radial-gradient(ellipse at center, #0d1240 0%, #06081a 100%);
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 20px;
+    padding: 20px;
+    overflow-y: auto;
+  }
+
+  .main-title {
+    max-width: 400px;
+    width: 60%;
+    height: auto;
+    filter: drop-shadow(0 0 20px rgba(79, 195, 247, 0.4));
+  }
+
+  #level-screen p {
+    color: var(--nebula-blue);
+    font-size: clamp(1rem, 2.5vw, 1.2rem);
+    text-align: center;
+    max-width: 500px;
+    line-height: 1.5;
+  }
+
+  .intro-container {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 30px;
+    width: 95%;
+    max-width: 1400px;
+    margin-top: 10px;
+  }
+
+  .astro-dialog-group {
+    display: flex;
+    align-items: center;
+    position: relative;
+    gap: 0; /* Remove gap, bubble will overlap */
+    flex: 1; /* Allow it to take space in intro-container */
+    min-width: 250px; /* Keep min-width for responsiveness */
+  }
+
+  .intro-astro {
+    width: 180px; /* Even bigger impact */
+    height: auto;
+    z-index: 1; /* Ensure astronaut is above bubble tail */
+  }
+
+  .speech-bubble {
+    background: white;
+    color: var(--space-bg);
+    padding: 15px 25px;
+    border-radius: 25px;
+    position: relative;
+    left: -20px;
+    top: 50%;
+    font-weight: 800;
+    font-size: 1.2rem;
+    font-family: 'Baloo 2', cursive;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+    z-index: 0;
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }
+
+  .speech-bubble::after {
+    content: '';
+    position: absolute;
+    left: -15px; /* Point towards astronaut */
+    top: 50%;
+    transform: translateY(-50%);
+    border-top: 15px solid transparent;
+    border-bottom: 15px solid transparent;
+    border-right: 15px solid white; /* Tail color matches bubble background */
+  }
+
+  .options-group {
+    background: rgba(255,255,255,0.05);
+    padding: 20px;
+    border-radius: 20px;
+    border: 1px solid rgba(255,255,255,0.1);
+    text-align: center;
+    margin-bottom: 10px;
+  }
+
+  .options-group label {
+    display: block;
+    color: var(--nebula-pink);
+    font-weight: 800;
+    margin-bottom: 5px;
+    font-size: 0.9rem;
+    text-transform: uppercase;
+  }
+
+  .level-picker {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    margin-top: 10px;
+  }
+
+  .lv-opt {
+    background: rgba(255,255,255,0.1);
+    border: 2px solid var(--nebula-blue);
+    color: white;
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    font-family: 'Baloo 2';
+    font-size: 1.4rem;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .lv-opt.active {
+    background: var(--nebula-blue);
+    box-shadow: 0 0 15px var(--nebula-blue);
+  }
+
+  #rounds-select {
+    background: var(--space-mid);
+    color: white;
+    border: 2px solid var(--nebula-blue);
+    padding: 8px 16px;
+    border-radius: 10px;
+    font-family: 'Baloo 2';
+    font-size: 1.2rem;
+    outline: none;
+  }
+
+  .level-btn .lv-num {
+    color: var(--star-gold);
+    font-size: 1.1em;
+    margin-right: 8px;
+  }
+
+  .level-btn .lv-shapes {
+    display: block;
+    font-size: 0.6em;
+    color: rgba(255,255,255,0.55);
+    font-family: 'Nunito', sans-serif;
+    margin-top: 2px;
+    font-weight: 700;
+  }
+
+  #back-btn {
+    position: fixed; top: 14px; right: 16px; z-index: 10;
+    background: rgba(13,16,53,0.9);
+    border: 2px solid rgba(255,255,255,0.2);
+    border-radius: 50px;
+    color: rgba(255,255,255,0.7);
+    font-family: 'Nunito', sans-serif;
+    font-size: 0.9rem;
+    font-weight: 700;
+    padding: 7px 16px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* LEVEL COMPLETE */
+  #complete-screen {
+    position: fixed; inset: 0; z-index: 200;
+    background: radial-gradient(ellipse at center, #0d1240 0%, #06081a 100%);
+    display: none;
+    flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 20px;
+    padding: 24px;
+    text-align: center;
+  }
+
+  #complete-screen.show { display: flex; }
+
+  #complete-screen h2 {
+    font-family: 'Baloo 2', cursive;
+    font-size: clamp(2rem, 8vw, 4rem);
+    color: var(--star-gold);
+    text-shadow: 0 0 40px #FFD70099;
+  }
+
+  #complete-screen p {
+    font-size: clamp(1.1rem, 3.5vw, 1.5rem);
+    color: var(--nebula-blue);
+  }
+
+  .big-btn {
+    background: linear-gradient(135deg, #1565c0, #0d47a1);
+    border: 3px solid var(--nebula-blue);
+    border-radius: 20px;
+    padding: 18px 40px;
+    color: white;
+    font-family: 'Baloo 2', cursive;
+    font-size: clamp(1.2rem, 4vw, 1.8rem);
+    font-weight: 800;
+    cursor: pointer;
+    margin: 8px;
+    transition: transform 0.15s, box-shadow 0.15s;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .big-btn:hover { box-shadow: 0 0 25px var(--nebula-blue); }
+  .big-btn:active { transform: scale(0.96); }
+  .big-btn.gold {
+    background: linear-gradient(135deg, #f57f17, #e65100);
+    border-color: var(--star-gold);
+    box-shadow: 0 0 20px rgba(255, 215, 0, 0.4);
+    position: relative;
+    overflow: hidden;
+  }
+  .big-btn.gold:hover { box-shadow: 0 0 25px var(--star-gold); }
+  
+  .big-btn.gold::after {
+    content: '';
+    position: absolute;
+    top: -50%; left: -100%;
+    width: 50%; height: 200%;
+    background: rgba(255, 255, 255, 0.2);
+    transform: rotate(30deg);
+    animation: buttonShine 4s infinite;
+  }
+
+  @keyframes buttonShine {
+    0% { left: -100%; }
+    20% { left: 100%; }
+    100% { left: 100%; }
+  }
+
+  /* GAME ASTRO AREA (now also astro-dialog-group) */
+  #game-astro-area.astro-dialog-group { /* Added .astro-dialog-group */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: absolute;
+    left: 50%;
+    top: 15px; /* Added gap above him */
+    width: auto;
+    gap: 0;
+    margin: 0;
+    opacity: 0;
+    transform: translateX(-50%) translateY(-20px);
+    transition: opacity 0.5s, transform 0.5s;
+    z-index: 10;
+    pointer-events: none;
+  }
+  #game-astro-area.astro-dialog-group.show { /* Added .astro-dialog-group */
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+  .game-astro-img {
+    width: 140px; /* Bigger astronaut lead */
+    z-index: 1;
+  }
+  .game-bubble {
+    background: white;
+    color: var(--space-bg);
+    padding: 12px 24px;
+    border-radius: 25px; /* Softer corners */
+    font-weight: 800;
+    font-size: 1.2rem;
+    font-family: 'Baloo 2', cursive; /* Consistent font */
+    box-shadow: 0 4px 10px rgba(0,0,0,0.2); /* Softer shadow */
+    position: relative; 
+    left: -15px;
+    margin-right: -15px;
+    z-index: 0;
+    min-width: 240px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }
+  .game-bubble::after {
+    content: '';
+    position: absolute;
+    left: -12px; /* Pointing left towards the astronaut */
+    top: 50%;
+    transform: translateY(-50%);
+    border-top: 12px solid transparent;
+    border-bottom: 12px solid transparent; /* Ensure it's transparent */
+    border-right: 12px solid white; /* Tail points left */
+  }
+
+  /* SPACESHIP ANIMATION */
+  #spaceship {
+    position: fixed;
+    left: -250px;
+    z-index: 150;
+    width: 180px;
+    pointer-events: none;
+    filter: drop-shadow(0 0 20px var(--nebula-blue));
+  }
+  
+  @keyframes rocketTwisty {
+    0% { left: -250px; top: 50%; transform: translateY(-50%) rotate(90deg); }
+    30% { left: 20%; top: 30%; transform: translateY(-50%) rotate(70deg); }
+    60% { left: 50%; top: 70%; transform: translateY(-50%) rotate(110deg); }
+    100% { left: 150vw; top: 50%; transform: translateY(-50%) rotate(90deg); }
+  }
+
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-20px); }
+  }
+
+  /* DEBUG VERSION TAG */
+  #version-tag {
+    position: fixed; bottom: 5px; right: 10px;
+    font-size: 10px; color: rgba(255,255,255,0.2);
+    font-family: monospace; z-index: 1000;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+
+<!-- STARFIELD -->
+<div id="stars"></div>
+
+<!-- LEVEL SELECT SCREEN -->
+<div id="level-screen">
+  <img src="title.png" class="main-title" alt="Space Shapes!">
+  
+  <div class="intro-container">
+    <div class="astro-dialog-group">
+      <img src="astronaut.png" class="intro-astro">
+      <div class="speech-bubble">Let's go on a space adventure!</div>
+    </div>
+      
+    <div style="display: flex; flex-direction: column; gap: 15px; flex: 1; align-items: center; min-width: 300px;">
+      <div class="options-group" style="margin-bottom:0; width: 100%; max-width: 320px;">
+        <label class="options-label">Select Difficulty</label>
+        <div class="level-picker">
+          <button class="lv-opt active" onclick="pickLevel(1, this)">1</button>
+          <button class="lv-opt" onclick="pickLevel(2, this)">2</button>
+          <button class="lv-opt" onclick="pickLevel(3, this)">3</button>
+          <button class="lv-opt" onclick="pickLevel(4, this)">4</button>
+        </div>
+      </div>
+
+      <div class="options-group" style="margin-bottom:0; width: 100%; max-width: 320px;">
+        <label class="options-label">Mission Duration</label>
+        <select id="rounds-select">
+          <option value="5">5 Rounds</option>
+          <option value="10" selected>10 Rounds</option>
+          <option value="15">15 Rounds</option>
+        </select>
+      </div>
+    </div>
+
+    <div style="flex: 1; display: flex; justify-content: flex-end; min-width: 250px;">
+      <button class="big-btn gold" style="width:280px; margin:0" onclick="startAdventure()">START ADVENTURE!</button>
+    </div>
+  </div>
+</div>
+
+<!-- MAIN GAME -->
+<div id="app" style="display:none">
+  <div id="header">
+    <div style="display:flex; align-items:center; gap:15px">
+      <img src="title.png" style="height:125px; width:auto;">
+      <div id="level-badge">Level 1</div>
+    </div>
+
+    <div id="game-astro-area" class="astro-dialog-group">
+      <img src="astronaut.png" class="game-astro-img">
+      <div class="game-bubble">Find the <span id="shape-name">Circle</span></div>
+    </div>
+
+    <div id="score-strip"></div>
+  </div>
+
+  <div id="grid"></div>
+  <button id="back-btn" onclick="showLevelSelect()">← Levels</button>
+</div>
+<img id="spaceship" src="astronaut.png" alt="spaceship">
+
+<!-- FEEDBACK OVERLAY -->
+<div id="feedback">
+  <img id="feedback-img" src="astronauthappy.png">
+  <div id="feedback-text">Well done!</div>
+</div>
+
+<!-- LEVEL COMPLETE SCREEN -->
+<div id="complete-screen">
+  <img src="astronauthappy.png" style="width:180px; height:auto; animation: float 3s ease-in-out infinite;">
+  <div style="font-size:4rem; margin-top:-20px; animation: bounceIn 0.8s infinite alternate;">🏆</div>
+  <h2>Mission Complete!</h2>
+  <p id="complete-msg">Amazing! You found all the shapes!</p>
+  <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:8px">
+    <button class="big-btn" onclick="restartLevel()">Play Again </button>
+    <button class="big-btn gold" onclick="showLevelSelect()">Choose Level 🚀</button>
+  </div>
+</div>
+
+<div id="version-tag">v3.8</div>
+
+<script>
+// ─── VERSION CHECK ───────────────────────────────────────────────────────────
+console.log("Space Shapes v3.8 Loaded — Synchronized Voice & Visuals");
+function preloadImages() {
+  const assets = ['rocket.png', 'astronauthappy.png', 'astronautsad.png', 'star1.png', 'star2.png', 'star3.png', 'earth.png', 'moon.png', 'planet1.png', 'planet2.png'];
+  assets.forEach(src => {
+    const img = new Image();
+    img.src = src;
+  });
+}
+
+
+// ─── SHAPES DEFINITIONS ───────────────────────────────────────────────────────
+
+const SHAPES = {
+  circle: {
+    name: 'Circle', color: '#4fc3f7',
+    svg: `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="currentColor" stroke="rgba(255,255,255,0.4)" stroke-width="3"/></svg>`
+  },
+  square: {
+    name: 'Square', color: '#ff6eb4',
+    svg: `<svg viewBox="0 0 100 100"><rect x="8" y="8" width="84" height="84" rx="6" fill="currentColor" stroke="rgba(255,255,255,0.4)" stroke-width="3"/></svg>`
+  },
+  triangle: {
+    name: 'Triangle', color: '#ffd700',
+    svg: `<svg viewBox="0 0 100 100"><polygon points="50,6 96,94 4,94" fill="currentColor" stroke="rgba(255,255,255,0.4)" stroke-width="3"/></svg>`
+  },
+  rectangle: {
+    name: 'Rectangle', color: '#69f0ae',
+    svg: `<svg viewBox="0 0 100 100"><rect x="4" y="22" width="92" height="56" rx="6" fill="currentColor" stroke="rgba(255,255,255,0.4)" stroke-width="3"/></svg>`
+  },
+  star: {
+    name: 'Star', color: '#ffa726',
+    svg: `<svg viewBox="0 0 100 100"><polygon points="50,5 61,35 95,35 68,57 79,91 50,70 21,91 32,57 5,35 39,35" fill="currentColor" stroke="rgba(255,255,255,0.4)" stroke-width="3"/></svg>`
+  },
+  heart: {
+    name: 'Heart', color: '#f06292',
+    svg: `<svg viewBox="0 0 100 100"><path d="M50 85 C10 60 5 30 20 18 C30 10 44 14 50 25 C56 14 70 10 80 18 C95 30 90 60 50 85Z" fill="currentColor" stroke="rgba(255,255,255,0.4)" stroke-width="3"/></svg>`
+  },
+  diamond: {
+    name: 'Diamond', color: '#80deea',
+    svg: `<svg viewBox="0 0 100 100"><polygon points="50,5 95,50 50,95 5,50" fill="currentColor" stroke="rgba(255,255,255,0.4)" stroke-width="3"/></svg>`
+  },
+  oval: {
+    name: 'Oval', color: '#ce93d8',
+    svg: `<svg viewBox="0 0 100 100"><ellipse cx="50" cy="50" rx="46" ry="30" fill="currentColor" stroke="rgba(255,255,255,0.4)" stroke-width="3"/></svg>`
+  },
+  cube: {
+    name: 'Cube', color: '#4db6ac',
+    svg: `<svg viewBox="0 0 100 100">
+      <path d="M20,30 L50,15 L80,30 L50,45 Z" fill="currentColor" stroke="rgba(255,255,255,0.4)" stroke-width="3"/>
+      <path d="M20,30 L50,45 L50,85 L20,70 Z" fill="currentColor" opacity="0.8" stroke="rgba(255,255,255,0.3)" stroke-width="2"/>
+      <path d="M50,45 L80,30 L80,70 L50,85 Z" fill="currentColor" opacity="0.6" stroke="rgba(255,255,255,0.3)" stroke-width="2"/>
+    </svg>`
+  },
+  sphere: {
+    name: 'Sphere', color: '#7986cb',
+    svg: `<svg viewBox="0 0 100 100">
+      <defs>
+        <radialGradient id="sphG" cx="35%" cy="35%" r="50%">
+          <stop offset="0%" stop-color="white" stop-opacity="0.4"/>
+          <stop offset="100%" stop-color="black" stop-opacity="0.1"/>
+        </radialGradient>
+      </defs>
+      <circle cx="50" cy="50" r="44" fill="currentColor" stroke="rgba(255,255,255,0.4)" stroke-width="4"/>
+      <circle cx="50" cy="50" r="44" fill="url(#sphG)"/>
+    </svg>`
+  },
+  cylinder: {
+    name: 'Cylinder', color: '#a5d6a7',
+    svg: `<svg viewBox="0 0 100 100">
+      <ellipse cx="50" cy="25" rx="35" ry="12" fill="currentColor" stroke="rgba(255,255,255,0.4)" stroke-width="3"/>
+      <path d="M15,25 L15,75 A35,12 0 0,0 85,75 L85,25 A35,12 0 0,1 15,25" fill="currentColor" opacity="0.8" stroke="rgba(255,255,255,0.3)" stroke-width="2"/>
+      <ellipse cx="50" cy="75" rx="35" ry="12" fill="currentColor" opacity="0.6"/>
+    </svg>`
+  },
+  cone: {
+    name: 'Cone', color: '#ffcc80',
+    svg: `<svg viewBox="0 0 100 100">
+      <path d="M50,10 L85,80 A35,12 0 0,1 15,80 Z" fill="currentColor" stroke="rgba(255,255,255,0.4)" stroke-width="4"/>
+      <ellipse cx="50" cy="80" rx="35" ry="12" fill="currentColor" opacity="0.6"/>
+    </svg>`
+  },
+  pyramid: {
+    name: 'Pyramid', color: '#ef9a9a',
+    svg: `<svg viewBox="0 0 100 100">
+      <path d="M50,10 L15,80 L50,95 Z" fill="currentColor" stroke="rgba(255,255,255,0.4)" stroke-width="3"/>
+      <path d="M50,10 L85,80 L50,95 Z" fill="currentColor" opacity="0.7" stroke="rgba(255,255,255,0.3)" stroke-width="2"/>
+      <path d="M15,80 L85,80 L50,95 Z" fill="currentColor" opacity="0.4" stroke="rgba(255,255,255,0.2)" stroke-width="2"/>
+    </svg>`
+  },
+  prism: {
+    name: 'Prism', color: '#ba68c8',
+    svg: `<svg viewBox="0 0 100 100">
+      <path d="M15,35 L45,20 L85,20 L55,35 Z" fill="currentColor" stroke="rgba(255,255,255,0.4)" stroke-width="3"/>
+      <path d="M15,35 L55,35 L55,75 L15,75 Z" fill="currentColor" opacity="0.8" stroke="rgba(255,255,255,0.3)" stroke-width="2"/>
+      <path d="M55,35 L85,20 L85,60 L55,75 Z" fill="currentColor" opacity="0.6" stroke="rgba(255,255,255,0.3)" stroke-width="2"/>
+    </svg>`
+  }
+};
+
+const LEVELS = {
+  1: ['circle','square','triangle'],
+  2: ['circle','square','triangle','rectangle','star'],
+  3: ['circle','square','triangle','rectangle','star','heart','diamond','oval'],
+  4: ['cube','sphere','cylinder','cone','pyramid','prism']
+};
+
+const PRAISE = ['Brilliant! ⭐','Amazing! 🌟','Superstar! 🚀','Fantastic! 💫','Wow! 🎉','Excellent! 🌈','Out of this world! 🪐','Incredible! ✨'];
+const ENCOURAGE = ["Try again! 🔄", "Oops! Give it another go 👀", "Not quite! You've got this! 💪"];
+
+// ─── GAME STATE ──────────────────────────────────────────────────────────────
+
+let currentLevel = 1;
+let levelShapes = [];
+let queue = [];
+let currentTarget = null;
+let score = 0;
+let totalRounds = 0;
+let roundsDone = 0;
+let locked = false;
+let audioCtx = null;
+let musicNode = null;
+let revealTimeout = null;
+
+// ─── STARFIELD ───────────────────────────────────────────────────────────────
+
+function buildStars() {
+  const container = document.getElementById('stars');
+  // Subtle stars
+  for (let i = 0; i < 40; i++) {
+    const s = document.createElement('div');
+    const starType = Math.floor(Math.random() * 3) + 1;
+    s.className = 'star';
+    const size = Math.random() * 15 + 5;
+    s.style.cssText = `
+      left:${Math.random()*100}%;top:${Math.random()*100}%;
+      width:${size}px;height:${size}px;
+      background-image: url('star${starType}.png');
+      --d:${2+Math.random()*4}s;--delay:${-Math.random()*5}s;
+    `;
+    container.appendChild(s);
+  }
+  // Fewer scattered planets for cleaner look
+  const decos = ['earth', 'moon', 'planet1', 'planet2'];
+  decos.forEach(asset => {
+    const d = document.createElement('div');
+    d.className = 'planet-bg';
+    let size = 100 + Math.random() * 150;
+    if (asset === 'rocket' || asset === 'ufo') size = 40 + Math.random() * 30;
+    d.style.cssText = `
+      left:${Math.random()*100}%;top:${Math.random()*100}%;
+      width:${size}px;height:${size}px;
+      background-image: url('${asset}.png');
+    `;
+    container.appendChild(d);
+  });
+}
+
+// ─── GRID LAYOUT ─────────────────────────────────────────────────────────────
+
+function getGridCols(n) {
+  if (n <= 3) return 3;
+  if (n <= 4) return 2;
+  if (n <= 6) return 3;
+  return 4;
+}
+
+function initStars() {
+  const strip = document.getElementById('score-strip');
+  strip.innerHTML = '';
+  for(let i = 0; i < totalRounds; i++) {
+    const s = document.createElement('span');
+    s.className = 'progress-star';
+    s.innerHTML = '☆';
+    strip.appendChild(s);
+  }
+}
+
+function updateStars() {
+  const stars = document.querySelectorAll('.progress-star');
+  for(let i = 0; i < roundsDone; i++) {
+    stars[i].innerHTML = '⭐';
+    stars[i].classList.add('filled');
+  }
+}
+
+// ─── SHUFFLE ─────────────────────────────────────────────────────────────────
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length-1; i > 0; i--) {
+    const j = Math.floor(Math.random()*(i+1));
+    [a[i],a[j]] = [a[j],a[i]];
+  }
+  return a;
+}
+
+// ─── LEVEL START ─────────────────────────────────────────────────────────────
+
+function pickLevel(lv, btn) {
+  initAudio();
+  playTwinkle();
+  currentLevel = lv;
+  btn.parentElement.querySelectorAll('.lv-opt').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+function pickRounds(val, btn) {
+  initAudio();
+  playTwinkle();
+  totalRounds = val;
+  btn.parentElement.querySelectorAll('.lv-opt').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+function startAdventure() {
+  totalRounds = parseInt(document.getElementById('rounds-select').value);
+  playSpaceAmbient();
+  startLevel(currentLevel);
+}
+
+function startLevel(level) {
+  initAudio();
+  currentLevel = level;
+  levelShapes = LEVELS[level];
+  score = 0;
+  roundsDone = 0;
+
+  document.getElementById('level-screen').style.display = 'none';
+  document.getElementById('complete-screen').classList.remove('show');
+  document.getElementById('app').style.display = 'flex';
+  document.getElementById('level-badge').textContent = `Level ${level}`;
+  
+  initStars();
+
+  // Build the question queue based on selected rounds
+  let pool = [];
+  while(pool.length < totalRounds) {
+    pool.push(...levelShapes);
+  }
+  queue = shuffle(pool).slice(0, totalRounds);
+  
+  nextRound();
+}
+
+function nextRound() {
+  if (roundsDone >= totalRounds) {
+    showComplete();
+    return;
+  }
+  currentTarget = queue[roundsDone];
+  
+  // Reset UI for the reveal
+  document.getElementById('grid').style.opacity = '0';
+  document.getElementById('game-astro-area').classList.remove('show');
+  
+  triggerRocketReveal();
+}
+
+function triggerRocketReveal() {
+  const ship = document.getElementById('spaceship');
+  ship.src = 'rocket.png';
+  ship.style.transition = 'none';
+  ship.style.left = '-250px';
+  ship.style.top = '50%';
+  ship.style.transform = 'translateY(-50%) rotate(90deg)';
+  ship.style.animation = 'none';
+
+  if (revealTimeout) clearTimeout(revealTimeout);
+
+  setTimeout(() => {
+    ship.style.animation = 'rocketTwisty 3s cubic-bezier(0.4, 0, 0.2, 1) forwards';
+    
+    // Reveal items during flight
+    revealTimeout = setTimeout(() => {
+      renderGrid();
+      updatePrompt();
+      document.getElementById('grid').style.opacity = '1';
+      
+      // Astronaut pop up
+      setTimeout(() => {
+        document.getElementById('game-astro-area').classList.add('show');
+        speakQuestion(`Find the ${SHAPES[currentTarget].name}`);
+      }, 400);
+      
+    }, 1200);
+  }, 50);
+}
+
+function speakQuestion(text) {
+  if (!window.speechSynthesis) return;
+  window.speechSynthesis.cancel();
+  const cleanText = text.replace(/[⭐🌟🚀💫🎉🌈🪐✨👀💪🔄]/g, '');
+  const utterance = new SpeechSynthesisUtterance(cleanText);
+  utterance.pitch = 2.0; // Max high pitched kid voice
+  utterance.rate = 1.2;  // Even bouncier speed
+  window.speechSynthesis.speak(utterance);
+}
+
+function initAudio() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx && audioCtx.state === 'suspended') {
+    audioCtx.resume();
+  }
+}
+
+function playSpaceAmbient() {
+  if (!audioCtx) initAudio();
+  if (musicNode) return;
+  
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  const filter = audioCtx.createBiquadFilter();
+  
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(110, audioCtx.currentTime); // Low spacey drone
+  filter.type = 'lowpass';
+  filter.frequency.setValueAtTime(400, audioCtx.currentTime);
+  gain.gain.setValueAtTime(0.04, audioCtx.currentTime);
+  
+  osc.connect(filter);
+  filter.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start();
+  musicNode = osc;
+}
+
+function playVictoryFanfare() {
+  if (!audioCtx) initAudio();
+  if (musicNode) { musicNode.stop(); musicNode = null; }
+  const now = audioCtx.currentTime;
+  const notes = [261.63, 329.63, 392.00, 523.25, 659.25, 783.99, 1046.50]; // C Major rising fanfare
+  notes.forEach((f, i) => {
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(f, now + i * 0.12);
+    g.gain.setValueAtTime(0.1, now + i * 0.12);
+    g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.12 + 0.4);
+    osc.connect(g); g.connect(audioCtx.destination);
+    osc.start(now + i * 0.12);
+    osc.stop(now + i * 0.12 + 0.5);
+  });
+}
+
+function playTwinkle() {
+  if (!audioCtx) return;
+  const now = audioCtx.currentTime;
+  const freqs = [880, 1174, 1318]; // A5, D6, E6
+  freqs.forEach((f, i) => {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(f, now + (i * 0.08));
+    gain.gain.setValueAtTime(0.1, now + (i * 0.08));
+    gain.gain.exponentialRampToValueAtTime(0.001, now + (i * 0.08) + 0.3);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(now + (i * 0.08));
+    osc.stop(now + (i * 0.08) + 0.3);
+  });
+}
+
+function updatePrompt() {
+  const shape = SHAPES[currentTarget];
+  document.getElementById('shape-name').textContent = shape.name;
+  document.getElementById('shape-name').style.color = 'black';
+  document.getElementById('shape-name').style.textShadow = `0 0 10px rgba(79, 195, 247, 0.3)`;
+}
+
+function updateScore() {
+  document.getElementById('score-count').textContent = score;
+}
+
+// ─── RENDER GRID ─────────────────────────────────────────────────────────────
+
+function renderGrid() {
+  const grid = document.getElementById('grid');
+  grid.innerHTML = '';
+
+  // Pick distractors (other shapes from this level)
+  const distractors = shuffle(levelShapes.filter(s => s !== currentTarget));
+  let displayed = [currentTarget];
+
+  // Fill to 4–6 cells
+  const targetCount = Math.min(levelShapes.length, currentLevel === 1 ? 3 : currentLevel === 2 ? 4 : 6);
+  while (displayed.length < targetCount && distractors.length > 0) {
+    displayed.push(distractors.shift());
+  }
+  displayed = shuffle(displayed);
+
+  const cols = getGridCols(displayed.length);
+  grid.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+
+  displayed.forEach(shapeKey => {
+    const shape = SHAPES[shapeKey];
+    const btn = document.createElement('button');
+    btn.className = 'shape-btn';
+    btn.innerHTML = `
+      <span style="color:${shape.color}">${shape.svg}</span>
+      <span class="shape-label">${shape.name}</span>
+    `;
+    btn.addEventListener('click', () => handleTap(shapeKey, btn));
+    grid.appendChild(btn);
+  });
+}
+
+// ─── TAP HANDLER ─────────────────────────────────────────────────────────────
+
+function handleTap(shapeKey, btn) {
+  if (locked) return;
+
+  if (shapeKey === currentTarget) {
+    locked = true;
+    score++;
+    roundsDone++;
+    updateStars();
+    playTwinkle();
+    btn.classList.add('correct');
+    spawnParticles(btn);
+    const praise = PRAISE[Math.floor(Math.random()*PRAISE.length)];
+    showFeedback(true, praise);
+    speakQuestion(praise);
+    setTimeout(() => {
+      hideFeedback();
+      btn.classList.remove('correct');
+      locked = false;
+      nextRound();
+    }, 1200);
+  } else {
+    btn.classList.add('wrong');
+    const encourage = ENCOURAGE[Math.floor(Math.random()*ENCOURAGE.length)];
+    showFeedback(false, encourage);
+    speakQuestion(encourage);
+    setTimeout(() => {
+      btn.classList.remove('wrong');
+      hideFeedback();
+    }, 800);
+  }
+}
+
+// ─── FEEDBACK ────────────────────────────────────────────────────────────────
+
+function showFeedback(correct, text) {
+  const fb = document.getElementById('feedback');
+  fb.className = 'show ' + (correct ? 'correct-fb' : 'wrong-fb');
+  document.getElementById('feedback-img').src = correct ? 'astronauthappy.png' : 'astronautsad.png';
+  document.getElementById('feedback-text').textContent = text;
+}
+
+function hideFeedback() {
+  document.getElementById('feedback').className = '';
+}
+
+// ─── PARTICLES ───────────────────────────────────────────────────────────────
+
+function spawnParticles(btn) {
+  const rect = btn.getBoundingClientRect();
+  const cx = rect.left + rect.width/2;
+  const cy = rect.top + rect.height/2;
+  const twinkles = ['twinkle1.png', 'twinkle2.png', 'star1.png', 'star2.png'];
+
+  for (let i = 0; i < 12; i++) {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    const size = 20 + Math.random() * 20;
+    const angle = Math.random() * Math.PI * 2;
+    const dist = 80 + Math.random() * 140;
+    p.style.cssText = `
+      left:${cx}px; top:${cy}px;
+      width:${size}px; height:${size}px;
+      background: url('${twinkles[Math.floor(Math.random()*twinkles.length)]}') no-repeat center/contain;
+      --tx:${Math.cos(angle)*dist}px;
+      --ty:${Math.sin(angle)*dist}px;
+      --dur:${0.5+Math.random()*0.5}s;
+    `;
+    document.body.appendChild(p);
+    setTimeout(() => p.remove(), 1100);
+  }
+}
+
+// ─── COMPLETE ────────────────────────────────────────────────────────────────
+
+function showComplete() {
+  document.getElementById('complete-screen').classList.add('show');
+  const next = currentLevel < 4 ? currentLevel + 1 : null;
+  let msg = `You scored ${score} out of ${totalRounds}! `;
+  if (score === totalRounds) msg += '🌟 Perfect score!';
+  else if (score >= totalRounds * 0.7) msg += '⭐ Great job!';
+  else msg += 'Keep exploring! 🚀';
+  document.getElementById('complete-msg').textContent = msg;
+  speakQuestion("Mission Complete! " + msg);
+  playVictoryFanfare();
+
+  // Add next level button if available
+  const btnArea = document.querySelector('#complete-screen > div:last-child');
+  const existing = document.getElementById('next-level-btn');
+  if (existing) existing.remove();
+  if (next) {
+    const nb = document.createElement('button');
+    nb.id = 'next-level-btn';
+    nb.className = 'big-btn';
+    nb.style.background = 'linear-gradient(135deg, #1b5e20, #2e7d32)';
+    nb.style.borderColor = '#69f0ae';
+    nb.textContent = `⭐ Level ${next}`;
+    nb.onclick = () => startLevel(next);
+    btnArea.prepend(nb);
+  }
+  // Celebration particles
+  for (let i = 0; i < 5; i++) {
+    setTimeout(() => {
+      const x = Math.random() * window.innerWidth;
+      const y = Math.random() * window.innerHeight;
+      const fake = { getBoundingClientRect: () => ({ left: x, top: y, width: 0, height: 0 }) };
+      spawnParticles(fake);
+    }, i * 200);
+  }
+}
+
+function restartLevel() {
+  document.getElementById('complete-screen').classList.remove('show');
+  startLevel(currentLevel);
+}
+
+function showLevelSelect() {
+  document.getElementById('app').style.display = 'none';
+  document.getElementById('complete-screen').classList.remove('show');
+  document.getElementById('level-screen').style.display = 'flex';
+}
+
+// ─── INIT ────────────────────────────────────────────────────────────────────
+
+buildStars();
+preloadImages();
+</script>
+</body>
+</html>
